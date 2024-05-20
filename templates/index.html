@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spam Email Detector</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="header">
+    <div class="header-inner">
+        <div class="logo">📧 Spam Email Detector</div>
+        <div class="subtitle">NLP · TF-IDF · Naive Bayes · SVM</div>
+    </div>
+</div>
+<div class="container">
+
+    <div class="stats-row">
+        <div class="stat-card"><div class="stat-label">Dataset</div><div class="stat-val">{{ results.dataset_size }} messages</div></div>
+        <div class="stat-card"><div class="stat-label">Spam Rate</div><div class="stat-val">{{ results.spam_pct }}%</div></div>
+        <div class="stat-card"><div class="stat-label">Best Model</div><div class="stat-val">{{ results.best_model }}</div></div>
+        <div class="stat-card"><div class="stat-label">Metric</div><div class="stat-val">F1 Score</div></div>
+    </div>
+
+    <div class="card">
+        <h2>Model Comparison</h2>
+        <table>
+            <thead><tr><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead>
+            <tbody>
+                {% for r in results.model_results %}
+                <tr class="{{ 'best-row' if r.model == results.best_model }}">
+                    <td>{{ r.model }}{% if r.model == results.best_model %} ⭐{% endif %}</td>
+                    <td>{{ r.accuracy }}%</td>
+                    <td>{{ r.precision }}%</td>
+                    <td>{{ r.recall }}%</td>
+                    <td>{{ r.f1 }}%</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card">
+        <h2>Check a Message</h2>
+        <textarea id="email-text" placeholder="Paste your email or SMS message here..." rows="6"></textarea>
+        <div class="btn-row">
+            <button onclick="predict()">Check Message</button>
+            <button class="btn-secondary" onclick="loadExample('spam')">Load Spam Example</button>
+            <button class="btn-secondary" onclick="loadExample('ham')">Load Normal Example</button>
+        </div>
+        <div id="result-box" style="display:none;"></div>
+    </div>
+
+    <div class="card">
+        <h2>Sample Messages</h2>
+        <div class="examples-row">
+            <div>
+                <div class="ex-label spam-label">🚫 Spam Examples</div>
+                {% for ex in results.spam_examples %}
+                <div class="ex-item" onclick="useExample(this)">{{ ex[:120] }}{% if ex|length > 120 %}...{% endif %}</div>
+                {% endfor %}
+            </div>
+            <div>
+                <div class="ex-label ham-label">✅ Legitimate Examples</div>
+                {% for ex in results.ham_examples %}
+                <div class="ex-item" onclick="useExample(this)">{{ ex[:120] }}{% if ex|length > 120 %}...{% endif %}</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const spamEx = "WINNER!! As a valued network customer you have been selected to receive a £900 prize reward! To claim call 09061701461. Claim code KL341. Valid 12 hours only.";
+const hamEx = "Hey, are we still meeting for lunch tomorrow at 1pm? Let me know if you need to reschedule!";
+
+function loadExample(type) {
+    document.getElementById("email-text").value = type === "spam" ? spamEx : hamEx;
+}
+
+function useExample(el) {
+    document.getElementById("email-text").value = el.textContent;
+}
+
+async function predict() {
+    const text = document.getElementById("email-text").value.trim();
+    if (!text) return;
+    const res = await fetch("/predict", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ text })
+    });
+    const r = await res.json();
+    if (r.error) { alert(r.error); return; }
+    const box = document.getElementById("result-box");
+    const cls = r.prediction === 1 ? "result-negative" : "result-positive";
+    const icon = r.prediction === 1 ? "🚫" : "✅";
+    box.className = "result-box " + cls;
+    box.innerHTML = `
+        <div class="result-label">${icon} ${r.label}</div>
+        ${r.confidence ? `<div class="result-prob">Confidence: <strong>${r.confidence}%</strong></div>` : ""}
+    `;
+    box.style.display = "block";
+}
+</script>
+</body>
+</html>
